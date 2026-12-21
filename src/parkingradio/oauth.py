@@ -56,7 +56,7 @@ def authorize(site: str) -> tuple[str, str, str]:
             "redirect_uri": redirect_uri,
             "code_challenge": challenge,
             "code_challenge_method": "S256",
-            "scope": "admin",
+            "scope": "tools",
             "state": state,
             "resource": mcp_address(site),
         }

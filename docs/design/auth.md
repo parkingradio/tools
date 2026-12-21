@@ -18,7 +18,7 @@ Connects the tool to the site:
    - `response_type` `code`, and `client_id` above,
    - `redirect_uri` `http://127.0.0.1:<port>/callback`,
    - `code_challenge`, the S256 PKCE challenge of a new random verifier, and `code_challenge_method` `S256`,
-   - `scope` `admin`,
+   - `scope` `tools`,
    - `state`, a new random value,
    - `resource` `<site>/mcp`.
 

@@ -162,7 +162,7 @@ class FakeSite:
         assert urlsplit(params["redirect_uri"]).hostname == "127.0.0.1"
         assert urlsplit(params["redirect_uri"]).path == "/callback"
         assert params["code_challenge_method"] == "S256"
-        assert params["scope"] == "admin"
+        assert params["scope"] == "tools"
         assert params["resource"] == f"{self.issuer}/mcp"
         code = _new_token()
         self.codes[code] = {"params": params, "connection": None}
@@ -202,7 +202,7 @@ class FakeSite:
             "token_type": "Bearer",
             "expires_in": 3600,
             "refresh_token": connection.refresh_token,
-            "scope": "admin",
+            "scope": "tools",
         }
         return httpx.Response(200, json=self.tamper(tokens))
 

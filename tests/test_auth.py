@@ -34,7 +34,7 @@ def test_login(fake_site):
     tokens = credentials.load(SITE)
     assert tokens.access_token == connection.access_token
     assert tokens.refresh_token == connection.refresh_token
-    assert tokens.scope == "admin"
+    assert tokens.scope == "tools"
     assert 3500 < tokens.expires_at - time.time() <= 3600
     assert_no_secrets(result, fake_site)
 
@@ -49,11 +49,16 @@ def test_login_refused(fake_site):
 
 def test_login_error(fake_site):
     fake_site.browse = lambda params: [
-        {"error": "invalid_scope", "error_description": "Not an admin", "state": params["state"], "iss": SITE}
+        {
+            "error": "invalid_scope",
+            "error_description": "The app asks for a scope the user can't grant",
+            "state": params["state"],
+            "iss": SITE,
+        }
     ]
     result = run("auth", "login")
     assert result.exit_code == 1
-    assert "Not an admin (invalid_scope)" in result.stderr
+    assert "The app asks for a scope the user can't grant (invalid_scope)" in result.stderr
     assert credentials.load(SITE) is None
 
 
@@ -170,7 +175,7 @@ def test_status(fake_site):
     assert result.exit_code == 0, result.output
     assert f"Connected to {SITE}" in result.stdout
     assert "MCP server: Parking Radio (development)" in result.stdout
-    assert "Scopes: admin" in result.stdout
+    assert "Scopes: tools" in result.stdout
     assert fake_site.refreshes == 0
     assert_no_secrets(result, fake_site)
 
