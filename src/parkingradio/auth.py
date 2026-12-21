@@ -10,7 +10,7 @@ from parkingradio import credentials, mcp, oauth, site
 
 @click.group()
 def auth() -> None:
-    """Connect the tool to the site, as an admin."""
+    """Connect the tool to the site, as a team member."""
 
 
 @auth.command()

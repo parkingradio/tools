@@ -1,8 +1,8 @@
 # Parking Radio tools
 
 Tools that automate operating [Parking Radio](https://parking.radio), an independent non-profit radio in Québec City.
-They're commands of `parkingradio`, a command-line tool that acts on the site on behalf of an admin. The site itself
-is in [parkingradio/website](https://github.com/parkingradio/website).
+They're commands of `parkingradio`, a command-line tool that acts on the site on behalf of a team member. The site
+itself is in [parkingradio/website](https://github.com/parkingradio/website).
 
 ## Design
 
@@ -28,13 +28,13 @@ The tool acts on the site whose address `PARKINGRADIO_SITE` gives, e.g. `https:/
 `--site`, before the command, e.g. `parkingradio --site http://localhost:5173 auth login` for a development server. It
 has no default, so that it never acts on production by accident. Each site has its own connection.
 
-It acts on the site as an admin, who connects it once, from their browser, on the computer it runs on:
+It acts on the site as the team member who connects it, once, from their browser, on the computer it runs on:
 
 ```sh
 parkingradio auth login
 ```
 
-This opens the site's page where you allow "Parking Radio CLI" to act as you, once logged in as an admin. If the browser
+This opens the site's page where you allow "Parking Radio CLI" to act as you, once logged in to the site. If the browser
 doesn't open, open the link that the command shows. The tool then keeps the connection's tokens in your system's
 credential store (the Windows Credential Manager, the macOS Keychain, or the Secret Service on Linux).
 
@@ -67,7 +67,7 @@ site](#connecting-to-the-site).
 ## Releasing
 
 A release publishes the version in `pyproject.toml` to [PyPI](https://pypi.org/project/parkingradio/), from which
-admins install the tool. Only release once what it relies on is deployed on the production site.
+the tool is installed. Only release once what it relies on is deployed on the production site.
 
 1. Bump the version in a PR, e.g. with `uv version --bump minor`, which also updates `uv.lock`, and merge it.
 2. Tag the merged commit with the version, and push the tag:

@@ -95,7 +95,7 @@ def _rpc_error(status, code, id=None):
 
 class FakeSite:
     """The site at SITE, as strict as the real one is with what the tool sends (see the website's
-    docs/design/server/oauth.md and mcp.md), and the admin's browser, which allows the tool by default."""
+    docs/design/server/oauth.md and mcp.md), and the team member's browser, which allows the tool by default."""
 
     def __init__(self):
         self.issuer = SITE
