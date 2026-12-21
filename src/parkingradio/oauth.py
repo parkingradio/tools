@@ -44,7 +44,7 @@ def check_issuer(client: httpx.Client, site: str) -> None:
 
 
 def authorize(site: str) -> tuple[str, str, str]:
-    """Has the admin allow the tool in their browser. Returns the code, the redirect URI and the PKCE verifier."""
+    """Has the team member allow the tool in their browser. Returns the code, the redirect URI and the PKCE verifier."""
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     state = secrets.token_urlsafe(32)
@@ -56,7 +56,7 @@ def authorize(site: str) -> tuple[str, str, str]:
             "redirect_uri": redirect_uri,
             "code_challenge": challenge,
             "code_challenge_method": "S256",
-            "scope": "admin",
+            "scope": "tools",
             "state": state,
             "resource": mcp_address(site),
         }

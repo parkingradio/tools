@@ -31,14 +31,14 @@ does. These documents link to it rather than saying it again.
   address is a usage error. It has to be the site's own address, the one its deployment gives it (see
   [OAuth](https://github.com/parkingradio/website/blob/main/docs/design/server/oauth.md)), e.g. `http://localhost:5173`
   for a development server, not `http://127.0.0.1:5173`.
-- **Credentials.** The tool acts on a site as an admin who connected it (see [Auth](auth.md)). The connection's tokens
-  are kept in the operating system's credential store (the Windows Credential Manager, the macOS Keychain, or the Secret
-  Service on Linux), in an entry of the service `parkingradio` for each site, whose user name is the site's address.
-  When there's no credential store the tool can use, a command that needs it fails, and says so. When the tool can't
-  read what it kept for a site, it's as if it wasn't connected to it. Commands that change a
-  site's credentials, or could, do so one at a time, even in several `parkingradio` processes, with a lock file,
-  `credentials.lock`, in the tool's directory: `$XDG_CONFIG_HOME/parkingradio` when `XDG_CONFIG_HOME` is set to an
-  absolute path, or else `%APPDATA%\parkingradio` on Windows, and `~/.config/parkingradio` elsewhere.
+- **Credentials.** The tool acts on a site as a team member who connected it (see [Auth](auth.md)). The connection's
+  tokens are kept in the operating system's credential store (the Windows Credential Manager, the macOS Keychain, or the
+  Secret Service on Linux), in an entry of the service `parkingradio` for each site, whose user name is the site's
+  address. When there's no credential store the tool can use, a command that needs it fails, and says so. When the tool
+  can't read what it kept for a site, it's as if it wasn't connected to it. Commands that change a site's credentials,
+  or could, do so one at a time, even in several `parkingradio` processes, with a lock file, `credentials.lock`, in the
+  tool's directory: `$XDG_CONFIG_HOME/parkingradio` when `XDG_CONFIG_HOME` is set to an absolute path, or else
+  `%APPDATA%\parkingradio` on Windows, and `~/.config/parkingradio` elsewhere.
 
 ## Commands
 

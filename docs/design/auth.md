@@ -1,7 +1,7 @@
 # Auth
 
-The tool acts on a site as an admin, through the site's MCP server, as an app of its own, "Parking Radio CLI": the admin
-connects it from their browser, with OAuth, as the site's
+The tool acts on a site as a team member, through the site's MCP server, as an app of its own, "Parking Radio CLI":
+the team member connects it from their browser, with OAuth, as the site's
 [OAuth](https://github.com/parkingradio/website/blob/main/docs/design/server/oauth.md) design describes. Its
 `client_id` is `https://parking.radio/oauth/parkingradio-cli.json`, whatever the site. Below, `<site>` is the site's
 address (see [Site](README.md#conventions)).
@@ -18,20 +18,20 @@ Connects the tool to the site:
    - `response_type` `code`, and `client_id` above,
    - `redirect_uri` `http://127.0.0.1:<port>/callback`,
    - `code_challenge`, the S256 PKCE challenge of a new random verifier, and `code_challenge_method` `S256`,
-   - `scope` `admin`,
+   - `scope` `tools`,
    - `state`, a new random value,
    - `resource` `<site>/mcp`.
 
    It opens that address in the default browser, and also shows it, with what to do, in case the browser doesn't
-   open, or isn't the one where the admin is logged in.
+   open, or isn't the one where the team member is logged in.
 3. It waits for the browser to come back to `redirect_uri` with the same `state`. Requests to other paths, or without
    that `state`, get an error, and are otherwise ignored. When none comes back after 5 minutes, the command fails,
    and says that if the site's page showed an error, that's why: the site doesn't send the browser back for some of
    them (see
    [Authorizing an app](https://github.com/parkingradio/website/blob/main/docs/design/server/oauth.md#authorizing-an-app)).
 4. The answer, once it has that `state`, has to have `iss` set to `<site>`, or the command fails. When it has `error`,
-   the command fails with it: with `access_denied`, it says that the admin refused. Otherwise, it exchanges its `code`
-   at `<site>/api/oauth/token`, with `grant_type` `authorization_code`, `code`, `client_id`, `redirect_uri`,
+   the command fails with it: with `access_denied`, it says that the team member refused. Otherwise, it exchanges its
+   `code` at `<site>/api/oauth/token`, with `grant_type` `authorization_code`, `code`, `client_id`, `redirect_uri`,
    `code_verifier` and `resource`. The browser's page, as plain text, says to go back to the terminal, or why the tool
    can't connect.
 5. The site's answer has to have `token_type` `Bearer` (in any case), an `access_token`, a `refresh_token`, and
@@ -54,7 +54,7 @@ the connection's scopes, and exits with 0. When the tool isn't connected to the 
 `parkingradio auth login` to run, and exits with 1. When the connection doesn't work, the command fails, and says why,
 e.g. that the connection ended.
 
-It doesn't show which admin the connection acts as, or when it will end: the site's Admins page does, under "Vos
+It doesn't show which team member the connection acts as, or when it will end: the site's Admins page does, under "Vos
 applications connectées".
 
 ## `parkingradio auth logout`
@@ -86,6 +86,6 @@ Refreshes are done one at a time, with the lock (see [Credentials](README.md#con
 tokens again, so that another `parkingradio` that already refreshed them isn't undone.
 
 When a refresh fails with `invalid_grant`, or a request is refused after a refresh, the connection has ended, e.g. the
-admin disconnected it, or it went unused for 90 days: the command fails, and says to run `parkingradio auth login`.
-When the site can't be reached, the command fails, and says so: if that was during a refresh, the connection may have
-ended. Either way, the tool keeps the tokens it has.
+team member disconnected it, or it went unused for 90 days: the command fails, and says to run
+`parkingradio auth login`. When the site can't be reached, the command fails, and says so: if that was during a refresh,
+the connection may have ended. Either way, the tool keeps the tokens it has.
