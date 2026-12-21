@@ -11,10 +11,12 @@ address (see [Site](README.md#conventions)).
 Connects the tool to the site:
 
 1. It gets the site's authorization server metadata, `<site>/.well-known/oauth-authorization-server`, and checks that
-   its `issuer` is `<site>`. When it isn't, the command fails and gives the address that the site has as its own. When
-   the site can't be reached, or doesn't answer with that document, it fails too, before the browser is involved.
+   its `issuer` is `<site>`: when it isn't, the command fails and gives the address that the site has as its own. It
+   also checks that its `authorization_endpoint`, the site's authorization page, starts with `<site>/`, so that the
+   browser is only ever sent to the site: when it doesn't, the command fails. When the site can't be reached, or
+   doesn't answer with that document, it fails too, before the browser is involved.
 2. It listens for the browser on `127.0.0.1`, on a port the system chooses, and sends the browser to
-   `<site>/autoriser`, the site's authorization page, with:
+   that endpoint, with:
    - `response_type` `code`, and `client_id` above,
    - `redirect_uri` `http://127.0.0.1:<port>/callback`,
    - `code_challenge`, the S256 PKCE challenge of a new random verifier, and `code_challenge_method` `S256`,

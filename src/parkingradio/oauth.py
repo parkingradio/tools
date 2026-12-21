@@ -33,17 +33,28 @@ class OAuthError(Exception):
         self.error = error
 
 
-def check_issuer(client: httpx.Client, site: str) -> None:
-    """Fails unless the site's authorization server metadata says that its address is `site`."""
+def authorization_endpoint(client: httpx.Client, site: str) -> str:
+    """The site's authorization endpoint, from its authorization server metadata, which has to say that its address is
+    `site`."""
     response = client.get(f"{site}/.well-known/oauth-authorization-server")
-    issuer = (json_object(response) or {}).get("issuer") if response.status_code == 200 else None
+    metadata = (json_object(response) or {}) if response.status_code == 200 else {}
+    issuer = metadata.get("issuer")
     if not isinstance(issuer, str):
         raise click.ClickException(f"{site} doesn't look like a Parking Radio site: it has no OAuth metadata")
     if issuer != site:
         raise click.ClickException(f"The site at {site} has {issuer} as its address: use --site {issuer}")
+    endpoint = metadata.get("authorization_endpoint")
+    if not isinstance(endpoint, str):
+        raise click.ClickException(f"{site}'s OAuth metadata has no authorization endpoint on {site}")
+    # So that the browser is only ever sent to the site.
+    if not endpoint.startswith(f"{site}/"):
+        raise click.ClickException(
+            f"{site}'s OAuth metadata has {endpoint!r} as its authorization endpoint, which isn't on {site}"
+        )
+    return endpoint
 
 
-def authorize(site: str) -> tuple[str, str, str]:
+def authorize(site: str, endpoint: str) -> tuple[str, str, str]:
     """Has the team member allow the tool in their browser. Returns the code, the redirect URI and the PKCE verifier."""
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
@@ -60,7 +71,7 @@ def authorize(site: str) -> tuple[str, str, str]:
             "state": state,
             "resource": mcp_address(site),
         }
-        url = f"{site}/autoriser?{urlencode(query)}"
+        url = f"{endpoint}?{urlencode(query)}"
         click.echo(
             f"To connect to {site}, allow Parking Radio CLI on this page, which should open in your browser:\n\n"
             f"  {url}\n\nIf it doesn't, open it in the browser where you're logged in to the site.",

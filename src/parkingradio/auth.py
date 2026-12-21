@@ -20,8 +20,8 @@ def login(address: str) -> None:
     # So that a connection isn't made that the tool can't keep.
     credentials.load(address)
     with site.client() as client:
-        oauth.check_issuer(client, address)
-        code, redirect_uri, verifier = oauth.authorize(address)
+        endpoint = oauth.authorization_endpoint(client, address)
+        code, redirect_uri, verifier = oauth.authorize(address, endpoint)
         try:
             tokens = oauth.exchange_code(client, address, code, redirect_uri, verifier)
         except oauth.OAuthError as error:
