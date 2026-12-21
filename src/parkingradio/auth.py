@@ -21,20 +21,20 @@ def login(address: str) -> None:
     credentials.load(address)
     with site.client() as client:
         endpoint = oauth.authorization_endpoint(client, address)
-        code, redirect_uri, verifier = oauth.authorize(address, endpoint)
-        try:
-            tokens = oauth.exchange_code(client, address, code, redirect_uri, verifier)
-        except oauth.OAuthError as error:
-            raise click.ClickException(f"{address} refused to connect Parking Radio CLI: {error}") from error
-        with credentials.locked():
-            previous = credentials.load(address)
+        with oauth.authorize(address, endpoint) as (code, redirect_uri, verifier):
             try:
-                credentials.save(address, tokens)
-            except click.ClickException:
-                # Not to leave a connection that the tool doesn't have.
-                with contextlib.suppress(httpx.HTTPError):
-                    oauth.revoke(client, address, tokens.refresh_token)
-                raise
+                tokens = oauth.exchange_code(client, address, code, redirect_uri, verifier)
+            except oauth.OAuthError as error:
+                raise click.ClickException(f"{address} refused to connect Parking Radio CLI: {error}") from error
+            with credentials.locked():
+                previous = credentials.load(address)
+                try:
+                    credentials.save(address, tokens)
+                except click.ClickException:
+                    # Not to leave a connection that the tool doesn't have.
+                    with contextlib.suppress(httpx.HTTPError):
+                        oauth.revoke(client, address, tokens.refresh_token)
+                    raise
         click.echo(f"Connected to {address}.")
         if previous is not None:
             try:

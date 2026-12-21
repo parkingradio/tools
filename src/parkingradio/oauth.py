@@ -1,11 +1,14 @@
 """OAuth with the site, as its app "Parking Radio CLI" (see docs/design/auth.md)."""
 
 import base64
+import contextlib
 import hashlib
 import secrets
+import socket
 import socketserver
 import time
 import webbrowser
+from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler
 from urllib.parse import parse_qs, urlencode, urlsplit
 
@@ -54,53 +57,60 @@ def authorization_endpoint(client: httpx.Client, site: str) -> str:
     return endpoint
 
 
-def authorize(site: str, endpoint: str) -> tuple[str, str, str]:
-    """Has the team member allow the tool in their browser. Returns the code, the redirect URI and the PKCE verifier."""
+@contextlib.contextmanager
+def authorize(site: str, endpoint: str) -> Iterator[tuple[str, str, str]]:
+    """Has the team member allow the tool in their browser. Gives the `with` block the code, the redirect URI and the
+    PKCE verifier, with which it connects the tool, then sends the browser to the site's page for apps that are done
+    connecting, which says whether the block succeeded."""
     verifier = secrets.token_urlsafe(48)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     state = secrets.token_urlsafe(32)
-    with _CallbackServer(state) as server:
-        redirect_uri = f"http://127.0.0.1:{server.server_address[1]}/callback"
-        query = {
-            "response_type": "code",
-            "client_id": CLIENT_ID,
-            "redirect_uri": redirect_uri,
-            "code_challenge": challenge,
-            "code_challenge_method": "S256",
-            "scope": "tools",
-            "state": state,
-            "resource": mcp_address(site),
-        }
-        url = f"{endpoint}?{urlencode(query)}"
-        click.echo(
-            f"To connect to {site}, allow Parking Radio CLI on this page, which should open in your browser:\n\n"
-            f"  {url}\n\nIf it doesn't, open it in the browser where you're logged in to the site.",
-            err=True,
-        )
-        open_browser(url)
-        deadline = time.monotonic() + TIMEOUT
-        while server.answer is None:
-            server.timeout = deadline - time.monotonic()
-            if server.timeout <= 0:
-                raise click.ClickException(
-                    f"The browser didn't come back after {TIMEOUT // 60} minutes. If the site's page showed an error, "
-                    "that's why Parking Radio CLI can't connect."
-                )
-            server.handle_request()
-    answer = server.answer
-    if answer.get("iss") != site:
-        raise click.ClickException(f"The answer doesn't come from {site}: its issuer is {answer.get('iss')!r}")
-    if answer.get("error") == "access_denied":
-        raise click.ClickException(f"Parking Radio CLI wasn't allowed to connect to {site}")
-    if "error" in answer:
-        raise click.ClickException(f"{site} refused to connect Parking Radio CLI: {_error(answer)}")
-    if "code" not in answer:
-        raise click.ClickException(f"{site}'s answer has neither a code nor an error")
-    return answer["code"], redirect_uri, verifier
-
-
-def _error(answer: dict[str, str]) -> OAuthError:
-    return OAuthError(answer["error"], answer.get("error_description"))
+    server = _CallbackServer(state)
+    worked = False
+    try:
+        with server:
+            redirect_uri = f"http://127.0.0.1:{server.server_address[1]}/callback"
+            query = {
+                "response_type": "code",
+                "client_id": CLIENT_ID,
+                "redirect_uri": redirect_uri,
+                "code_challenge": challenge,
+                "code_challenge_method": "S256",
+                "scope": "tools",
+                "state": state,
+                "resource": mcp_address(site),
+            }
+            url = f"{endpoint}?{urlencode(query)}"
+            click.echo(
+                f"To connect to {site}, allow Parking Radio CLI on this page, which should open in your browser:\n\n"
+                f"  {url}\n\nIf it doesn't, open it in the browser where you're logged in to the site.",
+                err=True,
+            )
+            open_browser(url)
+            deadline = time.monotonic() + TIMEOUT
+            while server.answer is None:
+                server.timeout = deadline - time.monotonic()
+                if server.timeout <= 0:
+                    raise click.ClickException(
+                        f"The browser didn't come back after {TIMEOUT // 60} minutes. If the site's page showed an "
+                        "error, that's why Parking Radio CLI can't connect."
+                    )
+                server.handle_request()
+        answer = server.answer
+        if answer.get("iss") != site:
+            raise click.ClickException(f"The answer doesn't come from {site}: its issuer is {answer.get('iss')!r}")
+        if answer.get("error") == "access_denied":
+            raise click.ClickException(f"Parking Radio CLI wasn't allowed to connect to {site}")
+        if "error" in answer:
+            error = OAuthError(answer["error"], answer.get("error_description"))
+            raise click.ClickException(f"{site} refused to connect Parking Radio CLI: {error}")
+        if "code" not in answer:
+            raise click.ClickException(f"{site}'s answer has neither a code nor an error")
+        yield answer["code"], redirect_uri, verifier
+        worked = True
+    finally:
+        if server.held is not None:
+            server.redirect(f"{site}/autoriser/termine" + ("" if worked else "?failed"))
 
 
 class _CallbackServer(socketserver.TCPServer):
@@ -110,6 +120,18 @@ class _CallbackServer(socketserver.TCPServer):
         super().__init__(("127.0.0.1", 0), _CallbackHandler)
         self.state = state
         self.answer: dict[str, str] | None = None
+        # The connection of the browser's request with the answer, which is answered once connecting is done.
+        self.held: socket.socket | None = None
+
+    def shutdown_request(self, request):
+        if request is not self.held:
+            super().shutdown_request(request)
+
+    def redirect(self, location: str) -> None:
+        """Answers the held request with a redirect to `location`, unless the browser went away."""
+        with contextlib.suppress(OSError):
+            self.held.sendall(f"HTTP/1.0 302 Found\r\nLocation: {location}\r\nContent-Length: 0\r\n\r\n".encode())
+        super().shutdown_request(self.held)
 
 
 class _CallbackHandler(BaseHTTPRequestHandler):
@@ -124,10 +146,8 @@ class _CallbackHandler(BaseHTTPRequestHandler):
             return self._reply(404, "Not found.")
         if query.get("state") != [self.server.state]:
             return self._reply(400, "This isn't the answer Parking Radio CLI is waiting for.")
+        self.server.held = self.request
         self.server.answer = {name: values[0] for name, values in query.items()}
-        if "error" in self.server.answer:
-            return self._reply(200, f"Parking Radio CLI can't connect: {_error(self.server.answer)}")
-        self._reply(200, "Parking Radio CLI got the site's answer: go back to the terminal. You can close this tab.")
 
     def _reply(self, status: int, text: str) -> None:
         body = text.encode()

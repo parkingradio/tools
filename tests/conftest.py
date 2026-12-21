@@ -19,6 +19,10 @@ from parkingradio.cli import main
 
 SITE = "http://localhost:5173"
 
+# How long the fake browser waits for the tool's answers, in seconds: the tool answers the request that brings the
+# site's answer only once it's done connecting.
+BROWSER_TIMEOUT = 10
+
 
 def assert_locked():
     """Fails unless the tool holds the lock under which it changes a site's tokens."""
@@ -108,8 +112,9 @@ class FakeSite:
         self.connections: list[Connection] = []
         # Paths whose requests fail as if the site couldn't be reached.
         self.unreachable: set[str] = set()
-        # Called before answering a request to /mcp.
+        # Called before answering a request to /mcp, or to the revocation endpoint.
         self.before_mcp = lambda: None
+        self.before_revoke = lambda: None
         # Whether /mcp refuses every access token.
         self.refuse_access_tokens = False
         # Changes the token endpoint's answers.
@@ -135,9 +140,10 @@ class FakeSite:
         self.wait_for_browser()
         return self._callbacks
 
-    def wait_for_browser(self):
+    def wait_for_browser(self, timeout=None):
         for thread in self._threads:
-            thread.join()
+            thread.join(timeout)
+        return not any(thread.is_alive() for thread in self._threads)
 
     def open_browser(self, url):
         self.authorization_urls.append(url)
@@ -146,7 +152,8 @@ class FakeSite:
         answers = self.browse(params)
 
         def go_back():
-            with httpx.Client(trust_env=False) as client:
+            # Doesn't follow the tool's redirects, so that the tests see them: the site's pages aren't faked.
+            with httpx.Client(trust_env=False, timeout=BROWSER_TIMEOUT, follow_redirects=False) as client:
                 for answer in answers:
                     path = answer.pop("path", "/callback")
                     response = client.get(params["redirect_uri"].replace("/callback", path), params=answer)
@@ -247,6 +254,7 @@ class FakeSite:
         return _oauth_error("unsupported_grant_type")
 
     def revoke(self, request):
+        self.before_revoke()
         form, error = self._form(request)
         if error:
             return error
