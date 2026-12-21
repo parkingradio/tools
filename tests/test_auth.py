@@ -155,7 +155,7 @@ def test_login_again_when_revoking_fails(fake_site):
     result = run("auth", "login")
     assert result.exit_code == 0, result.output
     assert "Warning: the previous connection" in result.stderr
-    assert "Vos applications connectées" in result.stderr
+    assert "you can disconnect it on the site" in result.stderr
     assert len(fake_site.live) == 2
     assert credentials.load(SITE).refresh_token == fake_site.live[1].refresh_token
 
@@ -264,6 +264,7 @@ def test_logout_when_revoking_fails(fake_site):
     result = run("auth", "logout")
     assert result.exit_code == 1
     assert "may still exist" in result.stderr
+    assert "you can disconnect it on the site" in result.stderr
     assert credentials.load(SITE) is None
     assert len(fake_site.live) == 1
 

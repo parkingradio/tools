@@ -87,7 +87,4 @@ def _not_revoked(address: str, error: httpx.HTTPError) -> str:
         why = f"{address} answered with {error.response.status_code}"
     else:
         why = f"can't reach {address}: {error}"
-    return (
-        f"may still exist, since it couldn't be revoked ({why}): you can disconnect it from "
-        '"Vos applications connectées", on the site\'s Admins page'
-    )
+    return f"may still exist, since it couldn't be revoked ({why}): you can disconnect it on the site"
