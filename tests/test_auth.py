@@ -21,6 +21,18 @@ def assert_no_secrets(result, fake_site):
         assert secret not in result.stderr
 
 
+# Where the tool sends the browser once done connecting, when it worked, and when it failed.
+DONE_PAGE = f"{SITE}/autoriser/termine"
+FAILED_PAGE = f"{SITE}/autoriser/termine?failed"
+
+
+def done_page(fake_site):
+    """Where the tool sent the browser once done connecting."""
+    *_, (_, response) = fake_site.callbacks
+    assert response.status_code == 302
+    return response.headers["location"]
+
+
 # auth login
 
 
@@ -36,6 +48,7 @@ def test_login(fake_site):
     assert tokens.refresh_token == connection.refresh_token
     assert tokens.scope == "tools"
     assert 3500 < tokens.expires_at - time.time() <= 3600
+    assert done_page(fake_site) == DONE_PAGE
     assert_no_secrets(result, fake_site)
 
 
@@ -45,6 +58,7 @@ def test_login_refused(fake_site):
     assert result.exit_code == 1
     assert "wasn't allowed" in result.stderr
     assert credentials.load(SITE) is None
+    assert done_page(fake_site) == FAILED_PAGE
 
 
 def test_login_error(fake_site):
@@ -60,15 +74,16 @@ def test_login_error(fake_site):
     assert result.exit_code == 1
     assert "The app asks for a scope the user can't grant (invalid_scope)" in result.stderr
     assert credentials.load(SITE) is None
+    assert done_page(fake_site) == FAILED_PAGE
 
 
-def test_login_page(fake_site):
+def test_login_without_a_code(fake_site):
+    fake_site.browse = lambda params: [{"state": params["state"], "iss": SITE}]
     result = run("auth", "login")
-    assert result.exit_code == 0, result.output
-    ((_, response),) = fake_site.callbacks
-    assert response.status_code == 200
-    assert response.headers["content-type"].startswith("text/plain")
-    assert "go back to the terminal" in response.text
+    assert result.exit_code == 1
+    assert "has neither a code nor an error" in result.stderr
+    assert credentials.load(SITE) is None
+    assert done_page(fake_site) == FAILED_PAGE
 
 
 def test_login_ignores_other_requests(fake_site):
@@ -86,7 +101,11 @@ def test_login_ignores_other_requests(fake_site):
     fake_site.browse = browse
     result = run("auth", "login")
     assert result.exit_code == 0, result.output
-    assert [response.status_code for _, response in fake_site.callbacks] == [404, 400, 400, 200]
+    responses = [response for _, response in fake_site.callbacks]
+    assert [response.status_code for response in responses] == [404, 400, 400, 302]
+    for response in responses[1:3]:
+        assert response.text == "This isn't the answer Parking Radio CLI is waiting for."
+    assert done_page(fake_site) == DONE_PAGE
     assert len(fake_site.live) == 1
 
 
@@ -103,6 +122,7 @@ def test_login_checks_iss(fake_site, iss):
     assert "doesn't come from" in result.stderr
     assert credentials.load(SITE) is None
     assert fake_site.live == []
+    assert done_page(fake_site) == FAILED_PAGE
 
 
 def test_login_times_out(fake_site, monkeypatch):
@@ -150,6 +170,15 @@ def test_login_site_unreachable(fake_site):
     assert fake_site.authorization_urls == []
 
 
+def test_login_token_endpoint_unreachable(fake_site):
+    fake_site.unreachable.add("/api/oauth/token")
+    result = run("auth", "login")
+    assert result.exit_code == 1
+    assert f"Can't reach {SITE}" in result.stderr
+    assert credentials.load(SITE) is None
+    assert done_page(fake_site) == FAILED_PAGE
+
+
 def test_login_without_credential_store(fake_site):
     keyring.set_keyring(keyring.backends.fail.Keyring())
     result = run("auth", "login")
@@ -161,8 +190,16 @@ def test_login_without_credential_store(fake_site):
 def test_login_again_revokes_the_previous_connection(fake_site):
     assert run("auth", "login").exit_code == 0
     first = fake_site.live[0]
+
+    def before_revoke():
+        assert fake_site.wait_for_browser(timeout=5), (
+            "The tool revoked the previous connection before answering the browser"
+        )
+
+    fake_site.before_revoke = before_revoke
     result = run("auth", "login")
-    assert result.exit_code == 0, result.output
+    assert result.exit_code == 0, (result.exception, result.output)
+    assert done_page(fake_site) == DONE_PAGE
     assert first.ended
     (second,) = fake_site.live
     assert credentials.load(SITE).refresh_token == second.refresh_token
@@ -175,6 +212,7 @@ def test_login_again_when_revoking_fails(fake_site):
     assert result.exit_code == 0, result.output
     assert "Warning: the previous connection" in result.stderr
     assert "you can disconnect it on the site" in result.stderr
+    assert done_page(fake_site) == DONE_PAGE
     assert len(fake_site.live) == 2
     assert credentials.load(SITE).refresh_token == fake_site.live[1].refresh_token
 
@@ -316,6 +354,7 @@ def test_tokens_are_checked(fake_site, tamper):
     assert result.exit_code == 1
     assert "the site's tokens aren't what the tool expects" in result.stderr
     assert credentials.load(SITE) is None
+    assert done_page(fake_site) == FAILED_PAGE
 
 
 def test_login_when_the_tokens_cant_be_kept(fake_site):
@@ -329,6 +368,19 @@ def test_login_when_the_tokens_cant_be_kept(fake_site):
     # The connection that the tool couldn't keep is revoked.
     assert len(fake_site.connections) == 1
     assert fake_site.live == []
+    assert done_page(fake_site) == FAILED_PAGE
+
+
+def test_login_interrupted(fake_site):
+    def interrupt(tokens):
+        raise KeyboardInterrupt
+
+    fake_site.tamper = interrupt
+    result = run("auth", "login")
+    assert result.exit_code == 1
+    assert "Aborted!" in result.stderr
+    assert credentials.load(SITE) is None
+    assert done_page(fake_site) == FAILED_PAGE
 
 
 def test_unreadable_tokens(fake_site):

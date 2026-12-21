@@ -34,8 +34,7 @@ Connects the tool to the site:
 4. The answer, once it has that `state`, has to have `iss` set to `<site>`, or the command fails. When it has `error`,
    the command fails with it: with `access_denied`, it says that the team member refused. Otherwise, it exchanges its
    `code` at `<site>/api/oauth/token`, with `grant_type` `authorization_code`, `code`, `client_id`, `redirect_uri`,
-   `code_verifier` and `resource`. The browser's page, as plain text, says to go back to the terminal, or why the tool
-   can't connect.
+   `code_verifier` and `resource`.
 5. The site's answer has to have `token_type` `Bearer` (in any case), an `access_token`, a `refresh_token`, and
    `expires_in`, or the command fails. It keeps the tokens (see [Credentials](README.md#conventions)), with when the
    access token expires and the connection's `scope`, and says that it's connected.
@@ -44,6 +43,13 @@ Before step 1, it checks that it can use the credential store, so that it doesn'
 When it can't keep the new tokens anyway, it revokes the new connection, and fails. When the command fails, the tool
 keeps what it had. When the tool was already connected to the site, the new connection replaces the previous one, which
 the tool then revokes, like `auth logout` does: when that fails, it says so as a warning, and still succeeds.
+
+The tool answers the browser's request that came back with that `state` once it has kept the new tokens, before revoking
+the previous connection, or once the command fails: with a redirect (302) to the site's page for apps that are done
+connecting (see
+[Authorizing an app](https://github.com/parkingradio/website/blob/main/docs/design/server/oauth.md#authorizing-an-app)),
+`<site>/autoriser/termine`, or `<site>/autoriser/termine?failed` when the command fails. Nothing else goes in the
+address: the command says why.
 
 ## `parkingradio auth status`
 
