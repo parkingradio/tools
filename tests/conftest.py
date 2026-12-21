@@ -99,6 +99,7 @@ class FakeSite:
 
     def __init__(self):
         self.issuer = SITE
+        self.authorization_endpoint = f"{SITE}/autoriser"
         self.server_name = "Parking Radio (development)"
         # What the browser does with the authorization page's parameters: the query of the requests it sends back to
         # the tool, as a list.
@@ -140,7 +141,7 @@ class FakeSite:
 
     def open_browser(self, url):
         self.authorization_urls.append(url)
-        assert url.startswith(f"{self.issuer}/autoriser?")
+        assert url.startswith(f"{self.authorization_endpoint}?")
         params = dict(parse_qsl(urlsplit(url).query))
         answers = self.browse(params)
 
@@ -183,7 +184,7 @@ class FakeSite:
         return route(request) if route else httpx.Response(404, json={"ok": False, "error": "Not found"})
 
     def metadata(self, request):
-        return httpx.Response(200, json={"issuer": self.issuer, "authorization_endpoint": f"{self.issuer}/autoriser"})
+        return httpx.Response(200, json={"issuer": self.issuer, "authorization_endpoint": self.authorization_endpoint})
 
     def _form(self, request):
         """The form of a request to the token or revocation endpoint, or the error it fails with."""

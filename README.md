@@ -43,8 +43,7 @@ parkingradio auth status    # whether the tool is connected, and whether the con
 parkingradio auth logout    # disconnects the tool, and deletes its tokens
 ```
 
-The connection ends when it's disconnected from the site's Admins page, under "Vos applications connectées", or after 90
-days without being used: run `parkingradio auth login` again.
+When the connection ends, e.g. because it was disconnected on the site, or expired, run `parkingradio auth login` again.
 
 ## Development
 

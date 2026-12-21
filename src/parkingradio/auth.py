@@ -20,8 +20,8 @@ def login(address: str) -> None:
     # So that a connection isn't made that the tool can't keep.
     credentials.load(address)
     with site.client() as client:
-        oauth.check_issuer(client, address)
-        code, redirect_uri, verifier = oauth.authorize(address)
+        endpoint = oauth.authorization_endpoint(client, address)
+        code, redirect_uri, verifier = oauth.authorize(address, endpoint)
         try:
             tokens = oauth.exchange_code(client, address, code, redirect_uri, verifier)
         except oauth.OAuthError as error:
@@ -87,7 +87,4 @@ def _not_revoked(address: str, error: httpx.HTTPError) -> str:
         why = f"{address} answered with {error.response.status_code}"
     else:
         why = f"can't reach {address}: {error}"
-    return (
-        f"may still exist, since it couldn't be revoked ({why}): you can disconnect it from "
-        '"Vos applications connectées", on the site\'s Admins page'
-    )
+    return f"may still exist, since it couldn't be revoked ({why}): you can disconnect it on the site"

@@ -11,10 +11,12 @@ address (see [Site](README.md#conventions)).
 Connects the tool to the site:
 
 1. It gets the site's authorization server metadata, `<site>/.well-known/oauth-authorization-server`, and checks that
-   its `issuer` is `<site>`. When it isn't, the command fails and gives the address that the site has as its own. When
-   the site can't be reached, or doesn't answer with that document, it fails too, before the browser is involved.
+   its `issuer` is `<site>`: when it isn't, the command fails and gives the address that the site has as its own. It
+   also checks that its `authorization_endpoint`, the site's authorization page, starts with `<site>/`, so that the
+   browser is only ever sent to the site: when it doesn't, the command fails. When the site can't be reached, or
+   doesn't answer with that document, it fails too, before the browser is involved.
 2. It listens for the browser on `127.0.0.1`, on a port the system chooses, and sends the browser to
-   `<site>/autoriser`, the site's authorization page, with:
+   that endpoint, with:
    - `response_type` `code`, and `client_id` above,
    - `redirect_uri` `http://127.0.0.1:<port>/callback`,
    - `code_challenge`, the S256 PKCE challenge of a new random verifier, and `code_challenge_method` `S256`,
@@ -54,14 +56,13 @@ the connection's scopes, and exits with 0. When the tool isn't connected to the 
 `parkingradio auth login` to run, and exits with 1. When the connection doesn't work, the command fails, and says why,
 e.g. that the connection ended.
 
-It doesn't show which team member the connection acts as, or when it will end: the site's Admins page does, under "Vos
-applications connectées".
+It doesn't show which team member the connection acts as.
 
 ## `parkingradio auth logout`
 
 Ends the connection: it revokes the refresh token at `<site>/api/oauth/revoke`, with `token` and `client_id`, then
 deletes the site's tokens, and says so. When the revocation fails, e.g. because the site can't be reached, it still
-deletes them, but fails, and says that the connection may still exist, and how to end it from the site's Admins page.
+deletes them, but fails, and says that the connection may still exist, and that it can be disconnected on the site.
 When the tool isn't connected to the site, it says so, and succeeds.
 
 ## Using the connection
@@ -85,7 +86,7 @@ A refresh replaces both tokens (see
 Refreshes are done one at a time, with the lock (see [Credentials](README.md#conventions)), and each one first reads the
 tokens again, so that another `parkingradio` that already refreshed them isn't undone.
 
-When a refresh fails with `invalid_grant`, or a request is refused after a refresh, the connection has ended, e.g. the
-team member disconnected it, or it went unused for 90 days: the command fails, and says to run
-`parkingradio auth login`. When the site can't be reached, the command fails, and says so: if that was during a refresh,
-the connection may have ended. Either way, the tool keeps the tokens it has.
+When a refresh fails with `invalid_grant`, or a request is refused after a refresh, the connection has ended (see
+[Connections](https://github.com/parkingradio/website/blob/main/docs/design/server/oauth.md#connections)): the command
+fails, and says to run `parkingradio auth login`. When the site can't be reached, the command fails, and says so: if
+that was during a refresh, the connection may have ended. Either way, the tool keeps the tokens it has.

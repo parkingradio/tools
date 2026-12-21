@@ -123,6 +123,25 @@ def test_login_checks_the_issuer_first(fake_site):
     assert fake_site.authorization_urls == []
 
 
+def test_login_uses_the_authorization_endpoint(fake_site):
+    # The fake browser checks that it's sent there.
+    fake_site.authorization_endpoint = f"{SITE}/oauth/authorize"
+    result = run("auth", "login")
+    assert result.exit_code == 0, result.output
+
+
+@pytest.mark.parametrize("endpoint", [None, "https://other.example/autoriser", f"{SITE}@other.example/autoriser"])
+def test_login_checks_the_authorization_endpoint_first(fake_site, endpoint):
+    fake_site.authorization_endpoint = endpoint
+    result = run("auth", "login")
+    assert result.exit_code == 1
+    if endpoint is None:
+        assert "has no authorization endpoint" in result.stderr
+    else:
+        assert f"has {endpoint!r} as its authorization endpoint, which isn't on {SITE}" in result.stderr
+    assert fake_site.authorization_urls == []
+
+
 def test_login_site_unreachable(fake_site):
     fake_site.unreachable.add("/.well-known/oauth-authorization-server")
     result = run("auth", "login")
@@ -155,7 +174,7 @@ def test_login_again_when_revoking_fails(fake_site):
     result = run("auth", "login")
     assert result.exit_code == 0, result.output
     assert "Warning: the previous connection" in result.stderr
-    assert "Vos applications connectées" in result.stderr
+    assert "you can disconnect it on the site" in result.stderr
     assert len(fake_site.live) == 2
     assert credentials.load(SITE).refresh_token == fake_site.live[1].refresh_token
 
@@ -264,6 +283,7 @@ def test_logout_when_revoking_fails(fake_site):
     result = run("auth", "logout")
     assert result.exit_code == 1
     assert "may still exist" in result.stderr
+    assert "you can disconnect it on the site" in result.stderr
     assert credentials.load(SITE) is None
     assert len(fake_site.live) == 1
 
