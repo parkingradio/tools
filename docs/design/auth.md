@@ -47,7 +47,7 @@ the tool then revokes, like `auth logout` does: when that fails, it says so as a
 The tool answers the browser's request that came back with that `state` once it has kept the new tokens, before revoking
 the previous connection, or once the command fails: with a redirect (302) to the site's page for apps that are done
 connecting (see
-[Authorizing an app](https://github.com/parkingradio/website/blob/main/docs/design/server/oauth.md#authorizing-an-app)),
+[Once an app is done connecting](https://github.com/parkingradio/website/blob/main/docs/design/server/oauth.md#once-an-app-is-done-connecting)),
 `<site>/autoriser/termine`, or `<site>/autoriser/termine?failed` when the command fails. Nothing else goes in the
 address: the command says why.
 
